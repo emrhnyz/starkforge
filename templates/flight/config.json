@@ -1,0 +1,13 @@
+{
+  "templateId": "flight",
+  "title": "Yıldız Geçidi",
+  "slots": {
+    "gravity": 920,
+    "lift": -266,
+    "difficulty": {
+      "easy":   { "speed": 140, "opening": 190, "spacing": 300 },
+      "normal": { "speed": 176, "opening": 158, "spacing": 272 },
+      "hard":   { "speed": 214, "opening": 128, "spacing": 246 }
+    }
+  }
+}

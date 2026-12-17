@@ -1,0 +1,8 @@
+{
+  "templateId": "puzzle",
+  "title": "Hafıza Kartları",
+  "slots": {
+    "pairs": { "easy": 3, "normal": 6, "hard": 8 },
+    "faces": ["gem_blue", "mushroom_red", "star", "heart", "key_yellow", "coin_gold", "gem_green", "gem_red"]
+  }
+}

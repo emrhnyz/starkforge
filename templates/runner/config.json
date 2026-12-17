@@ -1,0 +1,15 @@
+{
+  "templateId": "runner",
+  "title": "Mantar Vadisi",
+  "slots": {
+    "jumpVelocity": -520,
+    "gravity": 1220,
+    "difficulty": {
+      "easy": { "speed": 215, "gap": 405 },
+      "normal": { "speed": 265, "gap": 360 },
+      "hard": { "speed": 335, "gap": 340 }
+    },
+    "playerAssetId": "hero_idle",
+    "obstacleAssetId": "slime"
+  }
+}

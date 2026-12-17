@@ -1,0 +1,69 @@
+{
+  "version": 2,
+  "source": "https://kenney.nl/assets/new-platformer-pack",
+  "license": "CC0-1.0",
+  "assets": {
+    "hills": "/kenney/hills.png",
+    "mushrooms": "/kenney/mushrooms.png",
+    "trees": "/kenney/trees.png",
+    "desert": "/kenney/desert.png",
+    "grass": "/kenney/grass.png",
+    "snow": "/kenney/snow.png",
+    "purple": "/kenney/purple.png",
+    "sand": "/kenney/sand.png",
+    "hero_idle": "/kenney/hero_idle.png",
+    "hero_walk_a": "/kenney/hero_walk_a.png",
+    "hero_walk_b": "/kenney/hero_walk_b.png",
+    "hero_jump": "/kenney/hero_jump.png",
+    "hero_hit": "/kenney/hero_hit.png",
+    "coin_gold": "/kenney/coin_gold.png",
+    "heart": "/kenney/heart.png",
+    "gem_blue": "/kenney/gem_blue.png",
+    "gem_red": "/kenney/gem_red.png",
+    "key_yellow": "/kenney/key_yellow.png",
+    "mushroom_red": "/kenney/mushroom_red.png",
+    "star": "/kenney/star.png",
+    "gem_green": "/kenney/gem_green.png",
+    "slime": "/kenney/slime.png",
+    "bee_a": "/kenney/bee_a.png",
+    "bee_b": "/kenney/bee_b.png",
+    "gate_top": "/kenney/terrain_stone_vertical_top.png",
+    "gate_middle": "/kenney/terrain_stone_vertical_middle.png",
+    "gate_bottom": "/kenney/terrain_stone_vertical_bottom.png",
+    "jump": "/kenney/jump.ogg",
+    "coin": "/kenney/coin.ogg",
+    "hurt": "/kenney/hurt.ogg",
+    "select": "/kenney/select.ogg",
+    "ship": "/kenney/space-shooter-redux/ship.png",
+    "ship_red": "/kenney/space-shooter-redux/ship_red.png",
+    "meteor": "/kenney/space-shooter-redux/meteor.png",
+    "rock": "/kenney/space-shooter-redux/rock.png",
+    "alien": "/kenney/space-shooter-redux/alien.png",
+    "shield": "/kenney/space-shooter-redux/shield.png",
+    "bolt": "/kenney/space-shooter-redux/bolt.png",
+    "galaxy": "/kenney/space-shooter-redux/galaxy.png",
+    "car_red": "/kenney/racing-pack/car_red.png",
+    "car_blue": "/kenney/racing-pack/car_blue.png",
+    "car_green": "/kenney/racing-pack/car_green.png",
+    "cone": "/kenney/racing-pack/cone.png",
+    "apple": "/kenney/food-kit/apple.png",
+    "banana": "/kenney/food-kit/banana.png",
+    "donut": "/kenney/food-kit/donut.png",
+    "pizza": "/kenney/food-kit/pizza.png",
+    "pineapple": "/kenney/food-kit/pineapple.png"
+  },
+  "packs": {
+    "space-shooter-redux": {
+      "source": "https://kenney.nl/assets/space-shooter-redux",
+      "license": "CC0-1.0"
+    },
+    "racing-pack": {
+      "source": "https://kenney.nl/assets/racing-pack",
+      "license": "CC0-1.0"
+    },
+    "food-kit": {
+      "source": "https://kenney.nl/assets/food-kit",
+      "license": "CC0-1.0"
+    }
+  }
+}

@@ -1,9 +1,30 @@
 "use client";
 
 import Image from "next/image";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { ArrowUpRight, CornerDownLeft, LoaderCircle, Sparkles, Undo2, WandSparkles } from "lucide-react";
-import { assets, demo, gameSchema, generatedSchema, type GameSpec } from "@/lib/game";
+import {
+  ArrowLeft,
+  ArrowUp,
+  ArrowUpRight,
+  Check,
+  CodeXml,
+  FolderOpen,
+  Gamepad2,
+  LoaderCircle,
+  MessageSquareText,
+  Plus,
+  Redo2,
+  Share2,
+  Sparkles,
+  Undo2,
+  WandSparkles,
+} from "lucide-react";
+import { assets, demo, gameSchema, type GameSpec } from "@/lib/game";
+import { loadProjects, revise, saveProject, type Project, type Revision } from "@/lib/projects";
+import { creatorName, saveCreatorName } from "@/lib/visitor";
+import { EditReview } from "./EditReview";
+import { GameFiles } from "./GameFiles";
 import { checkProgram } from "@/games/custom/worker-client";
 import { repairSchema, type GameIssue, type GameRepair } from "@/games/custom/protocol";
 import { mockGenerate } from "@/lib/mock-generate";
@@ -17,93 +38,230 @@ const examples = [
 ];
 
 const ideas = [
-  { title: "Gece yarışı", icon: assets.car_red, prompt: "Gece dört şeritli bir yolda mor arabamı süreyim. Farlarım yolu aydınlatsın. Şerit değiştirerek trafikteki araçlara çarpmadan ilerleyeyim." },
-  { title: "Meteor yağmuru", icon: assets.ship, prompt: "Uzay gemimi parmağımla sürükleyeyim. Meteorlardan kaçarken 10 yıldız toplayayım. 3 canım olsun, her yıldızda biraz hızlansın." },
-  { title: "Meyve avı", icon: assets.apple, prompt: "30 saniyede ekranda beliren meyvelere dokunup puan toplayayım. Donutlara dokunursam 2 puan kaybedeyim. Hedef 20 puan." },
+  {
+    title: "Gece yarışı",
+    icon: assets.car_red,
+    prompt:
+      "Gece dört şeritli bir yolda mor arabamı süreyim. Farlarım yolu aydınlatsın. Şerit değiştirerek trafikteki araçlara çarpmadan ilerleyeyim.",
+  },
+  {
+    title: "Meteor yağmuru",
+    icon: assets.ship,
+    prompt:
+      "Uzay gemimi parmağımla sürükleyeyim. Meteorlardan kaçarken 10 yıldız toplayayım. 3 canım olsun, her yıldızda biraz hızlansın.",
+  },
+  {
+    title: "Mantar zıpla",
+    icon: assets.hero_jump,
+    prompt:
+      "Ormanda platformdan platforma zıplayayım. Altın paraları toplayayım, kırmızı mantarlardan kaçayım. 3 canım olsun.",
+  },
+  {
+    title: "Mücevher eşle",
+    icon: assets.gem_blue,
+    prompt:
+      "4x3 kart ızgarasında aynı mücevherleri eşleyeyim. En az hamlede tüm çiftleri bulayım.",
+  },
+  {
+    title: "Meyve avı",
+    icon: assets.apple,
+    prompt:
+      "30 saniyede ekranda beliren meyvelere dokunup puan toplayayım. Donutlara dokunursam 2 puan kaybedeyim. Hedef 20 puan.",
+  },
 ];
 const changes = [
-  { title: "Can ekle", icon: assets.heart, prompt: "3 canım olsun. Hata yapınca bir can eksilsin ve 2 saniye dokunulmaz olayım." },
-  { title: "Bonus ekle", icon: assets.gem_blue, prompt: "Ara sıra mavi bir elmas belirsin. Toplayınca 5 saniye boyunca puanım iki kat artsın." },
-  { title: "Seviye ekle", icon: assets.star, prompt: "Oyun üç seviyeli olsun. Her seviyede biraz zorlaşsın ve seviye numarası görünsün." },
+  {
+    title: "Can ekle",
+    icon: assets.heart,
+    prompt: "3 canım olsun. Hata yapınca bir can eksilsin ve 2 saniye dokunulmaz olayım.",
+  },
+  {
+    title: "Bonus ekle",
+    icon: assets.gem_blue,
+    prompt: "Ara sıra mavi bir elmas belirsin. Toplayınca 5 saniye boyunca puanım iki kat artsın.",
+  },
+  {
+    title: "Seviye ekle",
+    icon: assets.star,
+    prompt: "Oyun üç seviyeli olsun. Her seviyede biraz zorlaşsın ve seviye numarası görünsün.",
+  },
 ];
-const saveKey = "starkforge.game.v1";
 const issues: Record<GameIssue["reason"], string> = {
   syntax: "Oyun kuralları okunamadı.",
   drawing: "Bir görsel veya ses komutu geçersiz.",
   execution: "Oyun kuralları çalışırken hata oluştu.",
   empty: "İlk sahne boş kaldı.",
   earlyEnd: "Oyun başlar başlamaz sona erdi.",
+  stuck: "Kontroller veya hareket denemede yanıt vermedi.",
   worker: "Oynatıcı yanıt vermedi. Sayfayı yenileyip tekrar dene.",
 };
 
-function save(game?: GameSpec) {
-  try {
-    if (game?.templateId === "custom") localStorage.setItem(saveKey, JSON.stringify(game));
-    else localStorage.removeItem(saveKey);
-    return true;
-  } catch {
-    return false;
+function iconFor(game: GameSpec) {
+  if (game.templateId === "puzzle") return assets.gem_blue;
+  if (game.templateId === "flight") return assets.bee_a;
+  if (game.templateId === "custom") {
+    if (/road\(|car_/.test(game.program)) return assets.car_red;
+    if (/\bcard\s*\(|gem_/.test(game.program)) return assets.gem_blue;
+    if (/platformer\s*\(|hero_/.test(game.program)) return assets.hero_jump;
+    if (/apple|donut|pizza|banana/.test(game.program)) return assets.apple;
+    if (/ship|meteor/.test(game.program)) return assets.ship;
   }
+  return assets.hero_jump;
 }
 
 export function CreateStudio({ live }: { live: boolean }) {
   const [prompt, setPrompt] = useState("");
-  const [edit, setEdit] = useState(false);
-  const [history, setHistory] = useState<GameSpec[]>(live ? [] : [demo]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const activeId = useSearchParams().get("project");
+  const [files, setFiles] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [unsaved, setUnsaved] = useState<string[]>([]);
+  const [warning, setWarning] = useState("");
   const [progress, setProgress] = useState("");
-  const [model, setModel] = useState<"primary" | "fallback">("primary");
+  const [ready, setReady] = useState(false);
+  const [selectedModel, setModel] = useState<Project["model"] | null>(null);
+  const [proposal, setProposal] = useState<{
+    base: Project;
+    revision: Revision;
+    model: Project["model"];
+  } | null>(null);
   const pending = Boolean(progress);
   const [error, setError] = useState<{ text: string; retry?: "fallback" | "local" } | null>(null);
-  const [message, setMessage] = useState("");
+  const [publishedUrl, setPublishedUrl] = useState("");
   const preview = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
-  const game = history.at(-1);
-  const suggestions = live ? edit ? changes : ideas : examples;
+  const log = useRef<HTMLDivElement>(null);
+  const request = useRef<AbortController | null>(null);
+  const project = projects.find((item) => item.id === activeId);
+  const model = selectedModel ?? project?.model ?? "primary";
+  const game = project?.revisions[project.cursor].game;
+  const suggestions = live ? (project ? changes : ideas) : project ? [] : examples;
 
   useEffect(() => {
-    if (!live) return;
     let active = true;
-    try {
-      const saved = generatedSchema.safeParse(JSON.parse(localStorage.getItem(saveKey) ?? "null"));
-      if (saved.success) {
-        checkProgram(saved.data.program).then((issue) => {
-          if (!active || issue) return;
-          setHistory((items) => items.length ? items : [saved.data]);
-          setMessage("Son oyunun bu tarayıcıdan açıldı.");
-        }).catch(() => {});
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        const saved = loadProjects(localStorage);
+        setProjects(saved.projects);
+        if (saved.invalid) setWarning("Bazı kayıtlar okunamadı. Diğer projelerin korunuyor.");
+      } catch {
+        setWarning("Tarayıcı depolaması kapalı. Projeler yalnızca bu sekmede kalır.");
       }
-    } catch {
-      // Storage is optional; private browsing must still support generation.
-    }
-    return () => { active = false; };
-  }, [live]);
+      setReady(true);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
-  function apply(next: GameSpec, source: string) {
-    setHistory((items) => [...items.slice(-9), next]);
-    const saved = live && next.templateId === "custom";
-    setMessage(saved ? save(next) ? `${source} · Bu tarayıcıya kaydedildi` : "Oyun hazır, tarayıcıya kaydedilemedi." : `${source} · ${next.title}`);
+  // The URL is authoritative for header links as well as browser Back/Forward.
+  useEffect(() => {
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      setModel(null);
+      setProposal(null);
+      setFiles(false);
+      setDirty(false);
+      setProgress("");
+      setPrompt("");
+      setError(null);
+      setPublishedUrl("");
+    });
+    return () => {
+      active = false;
+      request.current?.abort();
+    };
+  }, [activeId]);
+
+  useEffect(() => {
+    if (log.current) log.current.scrollTop = log.current.scrollHeight;
+  }, [project, progress, error, proposal]);
+
+  function navigate(to?: Project) {
+    if (dirty && !window.confirm("Dosyalardaki uygulanmamış değişiklikler silinsin mi?")) return;
+    if (proposal && !window.confirm("Kaydedilmemiş öneriden vazgeçilsin mi?")) return;
+    window.history.pushState(null, "", to ? `/create?project=${to.id}` : "/create");
+    window.scrollTo(0, 0);
+  }
+
+  function persist(next: Project) {
+    setProjects((items) => [next, ...items.filter((item) => item.id !== next.id)]);
+    try {
+      saveProject(localStorage, next);
+      setUnsaved((ids) => ids.filter((id) => id !== next.id));
+    } catch {
+      setUnsaved((ids) => [...new Set([...ids, next.id])]);
+    }
+  }
+
+  function apply(next: GameSpec, source: string, text: string, usedModel = model) {
+    const updated = revise(project, { game: next, source, prompt: text }, usedModel);
+    persist(updated);
+    if (!project) navigate(updated);
+    setProposal(null);
+    setModel(null);
+    setDirty(false);
+    setFiles(false);
     setError(null);
-    setEdit(true);
     setPrompt("");
     if (window.matchMedia("(max-width: 900px)").matches) {
       requestAnimationFrame(() => preview.current?.scrollIntoView({ block: "nearest" }));
     }
   }
 
-  async function generate(choice: "primary" | "fallback" | "local" = model) {
-    if (!prompt.trim() || pending) return;
-    setProgress(live ? edit ? "Oyun güncelleniyor…" : "Oyun kuralları yazılıyor…" : "Hazırlanıyor…");
+  function moveVersion(offset: number) {
+    if (!project || !project.revisions[project.cursor + offset]) return;
+    persist({ ...project, cursor: project.cursor + offset, updated: Date.now() });
     setError(null);
-    setMessage("");
+    setPublishedUrl("");
+  }
+
+  async function publish() {
+    if (!project || !game || pending || files || proposal) return;
+    const name = window.prompt("Yayında görünecek adın", creatorName("Oyuncu"))?.trim();
+    if (!name || name.length < 2) return;
+    saveCreatorName(name);
+    setProgress("Yayınlanıyor…");
+    setError(null);
+    try {
+      const response = await fetch("/api/catalog", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ game, creatorName: name, projectId: project.id }),
+      });
+      const result = await response.json();
+      if (!response.ok) {
+        setError({ text: result.error ?? "Yayınlanamadı." });
+        return;
+      }
+      setPublishedUrl(result.url);
+    } catch {
+      setError({ text: "Yayınlanamadı. Bağlantını kontrol et." });
+    } finally {
+      setProgress("");
+    }
+  }
+
+  async function generate(choice: "primary" | "fallback" | "local" = model) {
+    if (!prompt.trim() || pending || files || proposal) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setProgress(live ? (project ? "Oyun güncelleniyor…" : "Oyun kuralları yazılıyor…") : "Hazırlanıyor…");
+    setError(null);
     try {
       let repair: GameRepair | undefined;
       for (let attempt = 0; attempt < 2; attempt++) {
         if (repair) setProgress("Gemini hatayı düzeltiyor…");
         const response = await fetch("/api/generate", {
-          method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ prompt: prompt.trim(), previous: edit ? game : undefined, choice, repair }),
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({ prompt: prompt.trim(), previous: game, choice, repair }),
         });
         const result = await response.json();
+        if (controller.signal.aborted) return;
         if (!response.ok) {
           if (!repair && response.status === 422 && result.repair) {
             repair = repairSchema.parse(result.repair);
@@ -112,127 +270,401 @@ export function CreateStudio({ live }: { live: boolean }) {
           setError({ text: result.error ?? "Oyun oluşturulamadı.", retry: result.retry });
           return;
         }
-        const source = result.mode === "gemini"
-          ? result.model === "gemini-3.1-flash-lite" ? "Gemini 3.1 Flash-Lite" : "Gemini 4 Hydrogen"
-          : "Yerel demo";
+        const source =
+          result.mode === "gemini"
+            ? result.model === "gemini-3.1-flash-lite"
+              ? "Gemini 3.1 Flash-Lite"
+              : "Gemini 4 Hydrogen"
+            : "Yerel demo";
         const next = gameSchema.parse(result.game);
         if (next.templateId === "custom") {
           setProgress(repair ? "Düzeltme deneniyor…" : "Oyun deneniyor…");
           const issue = await checkProgram(next.program);
+          if (controller.signal.aborted) return;
           if (issue) {
             if (!repair && result.mode === "gemini" && issue.reason !== "worker") {
               repair = { program: next.program, issue };
               continue;
             }
-            setError({ text: `${issues[issue.reason]} ${repair ? "Otomatik düzeltme de denemeyi geçemedi. " : ""}Mevcut oyun değiştirilmedi.` });
+            setError({
+              text: `${issues[issue.reason]} ${repair ? "Otomatik düzeltme de denemeyi geçemedi. " : ""}Mevcut oyun değiştirilmedi.`,
+            });
             return;
           }
         }
-        apply(next, repair ? "Otomatik düzeltildi" : source);
+        const revision = {
+          game: next,
+          source: repair ? "Otomatik düzeltildi" : source,
+          prompt: prompt.trim(),
+        };
+        const usedModel = choice === "local" ? model : choice;
+        if (project) setProposal({ base: project, revision, model: usedModel });
+        else apply(next, revision.source, revision.prompt, usedModel);
         return;
       }
     } catch {
-      setError({ text: "Yanıt alınamadı. Mevcut oyunun korunuyor." });
+      if (!controller.signal.aborted) setError({ text: "Yanıt alınamadı. Mevcut oyunun korunuyor." });
     } finally {
-      setProgress("");
+      if (!controller.signal.aborted) setProgress("");
     }
   }
 
-  return (
-    <main className="workspace">
-      <div className="section-title">
-        <h1>Oyun stüdyosu</h1>
-        {live ? <select className="mode-badge" aria-label="Yapay zekâ modeli" value={model} disabled={pending}
-          onChange={(event) => { setModel(event.target.value === "fallback" ? "fallback" : "primary"); setError(null); }}>
-          <option value="primary">Gemini 4 Hydrogen</option>
-          <option value="fallback">Gemini 3.1 Flash-Lite</option>
-        </select> : <span className="mode-badge">Yerel demo · API yok</span>}
+  const modelPicker = live ? (
+    <select
+      aria-label="Yapay zekâ modeli"
+      value={model}
+      disabled={!ready || pending || files}
+      onChange={(event) => {
+        setModel(event.target.value === "fallback" ? "fallback" : "primary");
+        setError(null);
+      }}
+    >
+      <option value="primary">Gemini 4 Hydrogen</option>
+      <option value="fallback">Gemini 3.1 Flash-Lite</option>
+    </select>
+  ) : (
+    <span className="hint">Yerel demo · API yok</span>
+  );
+  const composer = (
+    <form
+      className="prompt-form"
+      onSubmit={(event) => {
+        event.preventDefault();
+        generate();
+      }}
+    >
+      <textarea
+        ref={input}
+        id="idea"
+        value={prompt}
+        maxLength={500}
+        disabled={!ready || pending || files}
+        aria-label={project ? "Neyi değiştirelim?" : "Oyun fikrin"}
+        placeholder={
+          files
+            ? "Sohbete dönmek için dosyaları kapat."
+            : project
+              ? live
+                ? "Oyunda neyi değiştirelim?"
+                : "Örn. Daha zor olsun."
+              : live
+                ? "Oyununu tarif et… Örneğin, uzay gemimle yıldızları toplayayım."
+                : "Örn. Uzayda kolay bir hafıza oyunu yap."
+        }
+        onChange={(e) => {
+          setPrompt(e.target.value);
+          setError(null);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            e.preventDefault();
+            generate();
+          }
+        }}
+      />
+      <div className="prompt-tools">
+        {modelPicker}
+        <span className="counter">{prompt.length}/500</span>
+        <button
+          className="generate"
+          type="submit"
+          disabled={pending || files || !prompt.trim()}
+          aria-label={project ? "Değişiklik önerisi iste" : "Oyun oluştur"}
+        >
+          {!project && <span>{pending ? "Hazırlanıyor" : "Oyun oluştur"}</span>}
+          {pending ? <LoaderCircle className="animate-spin" size={18} /> : <ArrowUp size={19} />}
+        </button>
       </div>
-      <div className="studio-grid">
-        <section className="panel composer">
-          <div className="modes">
-            <button disabled={pending} aria-pressed={!edit} onClick={() => { setEdit(false); setError(null); if (edit) setPrompt(""); }}>Yeni oyun</button>
-            <button disabled={pending || !game} aria-pressed={edit} onClick={() => { setEdit(true); setError(null); if (!edit) setPrompt(""); }}>Düzenle</button>
+    </form>
+  );
+  const notice = (
+    <div className="studio-notice">
+      {pending && (
+        <p className="progress" role="status">
+          <Sparkles size={16} />
+          {progress}
+        </p>
+      )}
+      {error && <p role="alert">{error.text}</p>}
+      {error?.retry === "fallback" && (
+        <button type="button" className="example" onClick={() => generate("fallback")}>
+          <Sparkles size={16} /> Gemini 3.1 Flash-Lite ile dene
+        </button>
+      )}
+      {error?.retry && (!live || !project) && (
+        <button
+          type="button"
+          className="text-sm text-left text-[var(--accent)] hover:underline"
+          onClick={() => generate("local")}
+        >
+          Yerel demoyla oluştur (API yok)
+        </button>
+      )}
+    </div>
+  );
+  const chips = suggestions.length > 0 && (
+    <div className="idea-chips">
+      {suggestions.map((ex) => (
+        <button
+          key={ex.title}
+          disabled={!ready || pending || files}
+          onClick={() => {
+            if (live) {
+              setPrompt(ex.prompt);
+              setError(null);
+              input.current?.focus();
+              return;
+            }
+            const example = mockGenerate(ex.prompt);
+            if (example) apply(example, "Yerel demo", ex.prompt);
+          }}
+        >
+          <Image src={ex.icon} alt="" width={21} height={21} unoptimized />
+          {ex.title}
+        </button>
+      ))}
+    </div>
+  );
+
+  if (!ready && activeId)
+    return (
+      <main className="workspace" role="status">
+        Proje açılıyor…
+      </main>
+    );
+  if (!project || !game)
+    return (
+      <main className="workspace launch">
+        <section className="launch-hero">
+          <span className="eyebrow">
+            <WandSparkles size={16} /> Oyun stüdyosu
+          </span>
+          <h1>
+            Nasıl bir oyun <em>yapalım?</em>
+          </h1>
+          <p>Fikrini yaz, oyna ve sohbet ederek geliştir.</p>
+          <div className="launch-composer">
+            {composer}
+            {notice}
+            {chips}
           </div>
-          <form onSubmit={(event) => { event.preventDefault(); generate(); }}>
-            <label htmlFor="idea">{edit ? "Neyi değiştirelim?" : "Nasıl bir oyun istiyorsun?"}</label>
-            {live && <p className="hint">{edit ? `“${game?.title}” için istediğin değişikliği yaz.` : "Kimi yönetiyorsun? Nasıl hareket ediyorsun? Ne yapınca kazanıyorsun?"}</p>}
-            <div className="input-box">
-              <textarea ref={input} id="idea" value={prompt} maxLength={500} disabled={pending}
-                placeholder={live ? edit ? "Örn. Bir can ekle ve ilk bölümü kolaylaştır." : "Örn. Küçük bir arıyı dokunarak uçurayım. Çiçekleri toplayıp kayalardan kaçayım."
-                  : edit ? 'Örn. Daha hızlı olsun, adını “Yıldız” yap.' : "Koşu, uçuş veya hafıza… Örn. Uzayda kolay bir uçuş oyunu yap."}
-                onChange={(e) => { setPrompt(e.target.value); setError(null); }}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-                    e.preventDefault();
-                    generate();
-                  }
-                }}
-              />
-              <div className="counter">{prompt.length} / 500</div>
-            </div>
-            <button className="generate" type="submit" disabled={pending || !prompt.trim()}>
-              {pending ? <LoaderCircle className="animate-spin" size={19} /> : <WandSparkles size={19} />}
-              {progress || (edit ? "Değişiklikleri uygula" : "Oyun oluştur")}
-              <CornerDownLeft size={16} />
-            </button>
-            {live && <p className="hint">Oyun testte hata verirse Gemini bir ek istekle düzeltmeyi dener.</p>}
-          </form>
-          {error && <p role="alert">{error.text}</p>}
-          {error?.retry === "fallback" && (
-            <button type="button" className="example" onClick={() => generate("fallback")}>
-              <Sparkles size={16} /> Gemini 3.1 Flash-Lite ile dene
-            </button>
-          )}
-          {error?.retry && (!live || (!edit && !game)) && (
-            <button type="button" className="text-sm text-left text-[var(--accent)] hover:underline"
-              onClick={() => generate("local")}>Yerel demoyla oluştur (API yok)</button>
-          )}
-          <div className="feedback" role="status">
-            <span>{progress || message}</span>
-            {history.length > 1 && (
-              <button disabled={pending} onClick={() => {
-                setHistory(history.slice(0, -1));
-                if (live) save(history.at(-2));
-                setMessage("Geri alındı");
-                setError(null);
-              }}><Undo2 size={15} /> Geri al</button>
+        </section>
+        <section className="library" aria-label="Projelerim">
+          <div className="library-title">
+            <h2>
+              <FolderOpen size={21} /> Projelerim
+            </h2>
+            <span>Bu tarayıcıda</span>
+          </div>
+          {activeId && <p role="alert">Bu proje bu tarayıcıda bulunamadı.</p>}
+          {warning && <p role="alert">{warning}</p>}
+          <div className="project-list">
+            {projects.map((item) => {
+              const spec = item.revisions[item.cursor].game;
+              return (
+                <button
+                  className="project-card"
+                  key={item.id}
+                  disabled={pending}
+                  onClick={() => navigate(item)}
+                >
+                  <span className={`cover cover-${spec.theme}`}>
+                    <Image src={iconFor(spec)} alt="" width={46} height={46} unoptimized />
+                  </span>
+                  <span>
+                    <strong>{spec.title}</strong>
+                    <small>
+                      {unsaved.includes(item.id)
+                        ? "Kaydedilemedi"
+                        : new Date(item.updated).toLocaleString("tr-TR", {
+                            month: "short",
+                            day: "numeric",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}{" "}
+                      · Sürüm {item.cursor + 1}
+                    </small>
+                  </span>
+                  <ArrowUpRight size={18} />
+                </button>
+              );
+            })}
+            {!projects.length && (
+              <div className="empty-library">
+                <Gamepad2 size={28} />
+                <div>
+                  <strong>İlk oyununu oluştur</strong>
+                  <p>Oyunların ve sohbetlerin burada otomatik kaydedilir.</p>
+                </div>
+              </div>
             )}
           </div>
-          <h2 className="eyebrow"><Sparkles size={15} /> {live ? edit ? "Değişiklik önerileri" : "Fikirlerden ilham al" : "Hazır fikirler"}</h2>
-          {suggestions.map((ex) => (
-            <button key={ex.title} className="example" disabled={pending} onClick={() => {
-              if (live) {
-                setPrompt(ex.prompt);
-                setError(null);
-                input.current?.focus();
-                return;
-              }
-              const example = mockGenerate(ex.prompt);
-              if (example) apply(example, "Örnek");
-            }}>
-              <Image src={ex.icon} alt="" width={36} height={36} unoptimized />
-              {ex.title} <ArrowUpRight size={17} />
-            </button>
-          ))}
         </section>
-        <div ref={preview} className="preview-wrap">
-          {game ? <GamePreview spec={game} /> : (
-            <section className="panel preview" aria-label="Önizleme">
-              <div className="toolbar"><span className="eyebrow"><span className="live" /> Önizleme</span></div>
-              <div className="empty-stage">
-                <div className="orbit" aria-hidden="true">
-                  <Image src={assets.meteor} alt="" width={40} height={40} unoptimized />
-                  <Image src={assets.ship} alt="" width={92} height={76} unoptimized />
-                  <Image src={assets.star} alt="" width={46} height={46} unoptimized />
-                </div>
-                <h2>{progress || "İlk oyununu tasarla"}</h2>
-                <p>{pending ? "Hazır olduğunda burada oynayabilirsin." : "Fikrini birkaç cümleyle anlat. Oyna, sonra neyi değiştirmek istediğini yaz."}</p>
-              </div>
-              <p className="instructions">Tek oyunculu 2D oyunlar · Klavye ve dokunmatik kontrol</p>
-            </section>
+        {live ? (
+          <p className="hint launch-note">
+            Gemini, oyun testinde hata çıkarsa bir ek istekle düzeltmeyi dener.
+          </p>
+        ) : (
+          <div className="demo-preview">
+            <GamePreview spec={demo} />
+          </div>
+        )}
+      </main>
+    );
+
+  const failedSave = unsaved.includes(project.id);
+  const closeFiles = () => {
+    if (dirty && !window.confirm("Uygulanmamış değişiklikler silinsin mi?")) return;
+    setDirty(false);
+    setFiles(false);
+  };
+  return (
+    <main className="workspace editor">
+      <div className="project-bar">
+        <button disabled={pending} onClick={() => navigate()}>
+          <ArrowLeft size={17} />
+          Projelerim
+        </button>
+        <h1 aria-label="Oyun stüdyosu">{game.title}</h1>
+        <span className="save-status">
+          {failedSave ? (
+            "Kaydedilemedi"
+          ) : proposal ? (
+            "Onay bekliyor"
+          ) : (
+            <>
+              <Check size={15} />
+              Bu tarayıcıda kayıtlı
+            </>
           )}
-        </div>
+        </span>
+        <button
+          disabled={pending || files || Boolean(proposal)}
+          onClick={publish}
+          title="Bu sürümü sitede yayınla"
+        >
+          <Share2 size={17} />
+          Yayınla
+        </button>
+        <button
+          disabled={pending}
+          onClick={() => {
+            navigate();
+            requestAnimationFrame(() => input.current?.focus());
+          }}
+        >
+          <Plus size={17} />
+          Yeni oyun
+        </button>
+      </div>
+      {failedSave && (
+        <p role="alert">
+          Kayıt alanı dolu veya kapalı. Sayfayı yenilersen değişiklikler kaybolabilir.{" "}
+          <button onClick={() => persist(project)}>Tekrar kaydet</button>
+        </p>
+      )}
+      {publishedUrl && (
+        <p className="publish-note" role="status">
+          Yayınlandı. Taslak üzerindeki sonraki değişiklikler bu yayını değiştirmez.{" "}
+          <a href={publishedUrl}>Herkese açık sayfayı aç</a>
+        </p>
+      )}
+      <div className="studio-grid">
+        {proposal?.base === project ? (
+          <EditReview
+            project={project}
+            proposal={proposal.revision}
+            onDiscard={() => {
+              setProposal(null);
+              requestAnimationFrame(() => input.current?.focus());
+            }}
+            onAccept={(next, adjusted) => {
+              const { source, prompt } = proposal.revision;
+              apply(next, adjusted ? `${source} · Düzenlendi` : source, prompt, proposal.model);
+            }}
+          />
+        ) : (
+          <>
+            <section className="panel conversation" aria-label="Oyun sohbeti">
+              <div className="chat-heading">
+                <MessageSquareText size={18} /> Sohbet
+                <button
+                  aria-label="Geri al"
+                  title="Geri al"
+                  disabled={files || pending || !project.cursor}
+                  onClick={() => moveVersion(-1)}
+                >
+                  <Undo2 size={17} />
+                </button>
+                <button
+                  aria-label="Yinele"
+                  title="Yinele"
+                  disabled={files || pending || project.cursor === project.revisions.length - 1}
+                  onClick={() => moveVersion(1)}
+                >
+                  <Redo2 size={17} />
+                </button>
+              </div>
+              <div key={project.id} className="chat-log" ref={log} role="log">
+                {project.revisions.slice(0, project.cursor + 1).map((revision, index) => (
+                  <div className="exchange" key={index}>
+                    {revision.prompt && <p className="bubble">{revision.prompt}</p>}
+                    <div className="reply">
+                      <div>
+                        <Sparkles size={15} />
+                        {revision.source}
+                      </div>
+                      <p>
+                        {revision.game.templateId === "custom"
+                          ? revision.game.goal
+                          : `${revision.game.title} hazır.`}
+                      </p>
+                      <button
+                        disabled={files || pending || index === project.cursor}
+                        onClick={() => moveVersion(index - project.cursor)}
+                      >
+                        {index === project.cursor ? <Check size={14} /> : <Undo2 size={14} />}Sürüm{" "}
+                        {index + 1}
+                        {index !== project.cursor && " · Geri dön"}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {pending && <p className="bubble">{prompt}</p>}
+                {notice}
+              </div>
+              {chips}
+              {composer}
+            </section>
+            <div ref={preview} className="preview-wrap">
+              {files ? (
+                <GameFiles
+                  key={project.id}
+                  game={game}
+                  onDirty={setDirty}
+                  onClose={closeFiles}
+                  onApply={(next, names) => apply(next, "Elle düzenlendi", names)}
+                />
+              ) : (
+                <GamePreview
+                  spec={game}
+                  tools={
+                    <button
+                      title="Oyun dosyaları"
+                      aria-label="Dosyalar"
+                      disabled={pending}
+                      className="code-button"
+                      onClick={() => setFiles(true)}
+                    >
+                      <CodeXml />
+                      Dosyalar
+                    </button>
+                  }
+                />
+              )}
+            </div>
+          </>
+        )}
       </div>
     </main>
   );

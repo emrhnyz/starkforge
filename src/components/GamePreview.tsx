@@ -5,7 +5,7 @@ import { Gamepad2, Maximize, Minimize, RotateCcw, Volume2, VolumeX } from "lucid
 import { difficultyNames, templateNames, templates, type GameSpec } from "@/lib/game";
 import { GameCanvas } from "./GameCanvas";
 
-export function GamePreview({ spec }: { spec: GameSpec }) {
+export function GamePreview({ spec, tools }: { spec: GameSpec; tools?: React.ReactNode }) {
   const [round, setRound] = useState(0);
   const [muted, setMuted] = useState(true);
   const [expanded, setExpanded] = useState(false);
@@ -22,6 +22,7 @@ export function GamePreview({ spec }: { spec: GameSpec }) {
       <div className="toolbar">
         <span className="eyebrow"><span className="live" /> Önizleme</span>
         <div className="tools">
+          {!expanded && tools}
           <button aria-label={muted ? "Sesi aç" : "Sesi kapat"} onClick={() => setMuted(!muted)}>
             {muted ? <VolumeX /> : <Volume2 />}
           </button>

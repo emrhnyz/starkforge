@@ -3,12 +3,16 @@ import { GameScene } from "../GameScene";
 import { idleInput, sounds, sprites, type GameFrame, type GameInput } from "./protocol";
 import { startWorker } from "./worker-client";
 import { recolor } from "./colors";
+import { drawCard, drawLedge } from "./board-art";
 import { drawRoad } from "./road";
 
 const keyMap = {
   ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right",
   ArrowUp: "up", KeyW: "up", ArrowDown: "down", KeyS: "down",
   Space: "space", Enter: "space",
+} as const;
+const pressKey = {
+  left: "leftPress", right: "rightPress", up: "upPress", down: "downPress",
 } as const;
 
 export class CustomScene extends GameScene {
@@ -109,6 +113,7 @@ export class CustomScene extends GameScene {
     if (down && key === "space" && this.state !== "playing") return this.startRound();
     this.keys[key] = down;
     if (down && key === "space") this.keys.press = true;
+    if (down && key in pressKey) this.keys[pressKey[key as keyof typeof pressKey]] = true;
   }
 
   update(_time: number, delta: number) {
@@ -119,6 +124,7 @@ export class CustomScene extends GameScene {
     this.worker?.send({ type: "tick", dt: this.elapsed, input: this.keys });
     this.elapsed = 0;
     this.keys.tap = this.keys.press = false;
+    this.keys.leftPress = this.keys.rightPress = this.keys.upPress = this.keys.downPress = false;
   }
 
   private paintedTexture(id: string, color?: string) {
@@ -180,6 +186,14 @@ export class CustomScene extends GameScene {
         if (item.kind === "road") {
           hasRoad = true;
           drawRoad(graphics, item.lanes, item.w, item.scroll);
+          return;
+        }
+        if (item.kind === "card") {
+          drawCard(graphics, item);
+          return;
+        }
+        if (item.kind === "ledge") {
+          drawLedge(graphics, item.w);
           return;
         }
         const color = parseInt(item.color.hex.slice(1), 16);

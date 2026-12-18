@@ -12,6 +12,7 @@ export const sounds = Object.entries(manifest.assets)
 export const idleInput = {
   x: 360, y: 200, held: false, tap: false,
   left: false, right: false, up: false, down: false, space: false, press: false,
+  leftPress: false, rightPress: false, upPress: false, downPress: false,
 };
 export type GameInput = typeof idleInput;
 export type WorkerRequest =
@@ -34,6 +35,9 @@ const drawing = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("sprite"), id: z.string().regex(/^[a-z0-9_-]{1,48}$/i),
     ...point, w: size, h: size, angle: z.number(), tint: color.optional(), alpha }),
   z.object({ kind: z.literal("box"), ...bounds }),
+  z.object({ kind: z.literal("card"), x: position, y: position, w: size, h: size,
+    open: z.boolean(), matched: z.boolean(), focused: z.boolean() }),
+  z.object({ kind: z.literal("ledge"), x: position, y: position, w: size }),
   z.object({ kind: z.literal("road"), lanes: z.number().int().min(1).max(10),
     w: z.number().min(100).max(720), scroll: z.number(), x: position, y: position }),
   z.object({ kind: z.literal("ellipse"), ...bounds }),
@@ -61,8 +65,8 @@ export const frameSchema = z.object({
 });
 export type GameFrame = z.infer<typeof frameSchema>;
 export const issueSchema = z.strictObject({
-  reason: z.enum(["syntax", "execution", "drawing", "empty", "earlyEnd", "worker"]),
-  frame: z.number().int().min(0).max(91),
+  reason: z.enum(["syntax", "execution", "drawing", "empty", "earlyEnd", "stuck", "worker"]),
+  frame: z.number().int().min(0).max(300),
   field: z.string().regex(/^[a-zA-Z0-9_.]{1,60}$/).optional(),
 });
 export type GameIssue = z.infer<typeof issueSchema>;

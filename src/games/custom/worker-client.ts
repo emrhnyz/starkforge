@@ -27,7 +27,7 @@ export function startWorker(onResponse: (event: WorkerResponse) => void) {
     stop,
     send(message: WorkerRequest) {
       if (closed) return;
-      timer = window.setTimeout(fail, message.type === "tick" ? 1500 : 12000);
+      timer = window.setTimeout(fail, message.type === "tick" ? 1500 : message.type === "check" ? 20000 : 12000);
       worker.postMessage(message);
     },
   };

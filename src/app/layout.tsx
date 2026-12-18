@@ -13,8 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "StarkForge — Oyun stüdyosu",
-  description: "2D oyun fikrini yaz, oyna ve kod bilmeden kendi cümlelerinle düzenle.",
+  title: "StarkForge — Oyun keşfet ve üret",
+  description: "Prompt ile 2D oyun üret, yayınla, oyna, beğen ve yorumla.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

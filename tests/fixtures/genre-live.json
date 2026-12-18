@@ -1,0 +1,38 @@
+{
+  "platform": {
+    "theme": "forest",
+    "difficulty": "normal",
+    "title": "Orman Macerası",
+    "goal": "Platformlarda zıplayarak ilerle, altınları topla ve kırmızı mantarlara dokunma. 3 canın var!",
+    "controls": "Hareket etmek için ok tuşları veya WASD, zıplamak için Yukarı ok veya Boşluk tuşunu kullan.",
+    "program": "if(first){s.player={x:100,y:100,vy:0};s.lives=3;s.score=0;s.invulnerable=0;s.ledges=[{x:360,y:380,w:720},{x:150,y:300,w:150},{x:550,y:250,w:150},{x:300,y:180,w:150},{x:100,y:100,w:100}];s.coins=[{x:150,y:260},{x:550,y:210},{x:300,y:140},{x:100,y:60}];s.hazards=[{x:550,y:360},{x:300,y:360}];}background(\"#2d5a27\");for(const l of s.ledges){box(l.x,l.y,l.w,20,\"#5d4037\");}s.player=platformer(s.player,s.ledges,i,dt);if(s.invulnerable>0){s.invulnerable-=dt;if(Math.floor(t*10)%2==0){sprite(\"hero_idle\",s.player.x,s.player.y,32,32,0,\"#ff0000\");}}else{sprite(\"hero_idle\",s.player.x,s.player.y,32,32);}for(let j=0;j<s.coins.length;j++){const c=s.coins[j];pickup(\"coin_gold\",c.x,c.y,32);if(touches(s.player.x,s.player.y,20,c.x,c.y,20)){s.coins.splice(j,1);s.score+=10;sfx(\"coin\");}}for(const h of s.hazards){sprite(\"mushroom_red\",h.x,h.y,40,40);if(s.invulnerable<=0&&touches(s.player.x,s.player.y,20,h.x,h.y,20)){s.lives--;s.invulnerable=2;s.player.y-=50;sfx(\"hurt\");}}text(\"Can: \"+s.lives,20,30,20,\"#ffffff\");text(\"Skor: \"+s.score,20,60,20,\"#ffffff\");if(s.player.y>H){s.lives--;s.player.x=100;s.player.y=50;sfx(\"hurt\");}if(s.lives<=0){finish(false);}",
+    "templateId": "custom"
+  },
+  "memory": {
+    "theme": "meadow",
+    "difficulty": "normal",
+    "title": "Mücevher Eşlemece",
+    "goal": "Tüm mücevher çiftlerini en az hamlede eşle.",
+    "controls": "Kartları seçmek için üzerine tıkla veya dokun.",
+    "program": "if(first){s.cards=[]; const types=['gem_blue','gem_red','gem_green','star','apple','banana']; for(let i=0;i<6;i++){s.cards.push({id:types[i],matched:false},{id:types[i],matched:false});} s.cards.sort(()=>Math.random()-0.5); s.flipped=[]; s.score=0; s.wait=0; s.done=false;} if(s.wait>0){s.wait-=dt; if(s.wait<=0){if(s.flipped.length==2){if(s.cards[s.flipped[0]].id===s.cards[s.flipped[1]].id){s.cards[s.flipped[0]].matched=true; s.cards[s.flipped[1]].matched=true;} s.flipped=[];}}} background('#2c3e50'); let cols=4; let rows=3; let cw=120; let ch=120; let startX=(W-(cols*cw))/2+cw/2; let startY=(H-(rows*ch))/2+ch/2; for(let i=0;i<s.cards.length;i++){let r=Math.floor(i/cols); let c=i%cols; let x=startX+c*cw; let y=startY+r*ch; let focused=(s.flipped.includes(i)); let matched=s.cards[i].matched; card(x,y,100,100,matched||focused?s.cards[i].id:null,matched,focused); if(i.tap && !matched && s.flipped.length<2 && !focused){s.flipped.push(i); if(s.flipped.length==2){s.score++; s.wait=1.0; sfx('select');}}} if(s.cards.every(c=>c.matched) && !s.done){s.done=true; finish(true);} text('Hamle: '+s.score, 20, 30, 24, '#fff');",
+    "templateId": "custom"
+  },
+  "fruit": {
+    "theme": "meadow",
+    "difficulty": "normal",
+    "title": "Meyve Toplamaca",
+    "goal": "30 saniye içinde meyvelere dokunarak 20 puan topla. Donutlara dokunma, puan kaybettirir!",
+    "controls": "Meyvelerin üzerine dokun veya tıkla.",
+    "program": "if(first){s.score=0;s.timeLeft=30;s.fruits=[];s.spawnTimer=0;s.gameOver=false;s.win=false;}s.timeLeft-=dt;if(s.timeLeft<=0&&s.score<20)s.gameOver=true;if(s.score>=20){s.gameOver=true;s.win=true;}if(!s.gameOver){s.spawnTimer-=dt;if(s.spawnTimer<=0){let type=Math.random()>0.2?'fruit':'donut';s.fruits.push({x:Math.random()*(W-100)+50,y:Math.random()*(H-100)+50,type:type,life:2.5});s.spawnTimer=0.8;}if(i.tap){let hit=false;for(let j=s.fruits.length-1;j>=0;j--){let f=s.fruits[j];if(touches(i.x,i.y,30,f.x,f.y,40)){if(f.type==='fruit'){s.score+=1;sfx('coin');}else{s.score-=2;sfx('hurt');}s.fruits.splice(j,1);hit=true;break;}}}}for(let j=s.fruits.length-1;j>=0;j--){s.fruits[j].life-=dt;if(s.fruits[j].life<=0)s.fruits.splice(j,1);}background('#87ceeb');for(let f of s.fruits){let spriteId=f.type==='fruit'?['apple','banana','pineapple'][Math.floor(f.x%3)]:'donut';sprite(spriteId,f.x,f.y,60,60);}text('Puan: '+s.score,20,30,24,'#ffffff');text('Süre: '+Math.ceil(s.timeLeft),20,60,24,'#ffffff');if(s.gameOver){background('#000000aa');text(s.win?'KAZANDIN!':'KAYBETTİN!',W/2-60,H/2,32,'#ffffff');text('Final Puanı: '+s.score,W/2-60,H/2+40,24,'#ffffff');if(i.press)finish(s.win);}",
+    "templateId": "custom"
+  },
+  "platformEdit": {
+    "theme": "forest",
+    "difficulty": "normal",
+    "title": "Orman Macerası",
+    "goal": "Platformlarda zıplayarak ilerle, altınları topla ve kırmızı mantarlara dokunma. Can kaybedince 1.5 saniye dokunulmaz olursun. Dikkatli ol!",
+    "controls": "Hareket etmek için ok tuşları veya WASD, zıplamak için Yukarı ok veya Boşluk tuşunu kullan.",
+    "program": "if(first){s.player={x:100,y:100,vy:0};s.lives=3;s.score=0;s.invulnerable=0;s.ledges=[{x:360,y:380,w:720},{x:150,y:300,w:150},{x:550,y:250,w:150},{x:300,y:180,w:150},{x:100,y:100,w:100}];s.coins=[{x:150,y:260},{x:550,y:210},{x:300,y:140},{x:100,y:60}];s.hazards=[{x:550,y:360},{x:300,y:360}];}background(\"#2d5a27\");for(const l of s.ledges){box(l.x,l.y,l.w,20,\"#5d4037\");}s.player=platformer(s.player,s.ledges,i,dt);if(s.invulnerable>0){s.invulnerable-=dt;if(Math.floor(t*10)%2==0){sprite(\"hero_idle\",s.player.x,s.player.y,32,32,0,\"#ff0000\");}}else{sprite(\"hero_idle\",s.player.x,s.player.y,32,32);}for(let j=0;j<s.coins.length;j++){const c=s.coins[j];pickup(\"coin_gold\",c.x,c.y,32);if(touches(s.player.x,s.player.y,20,c.x,c.y,20)){s.coins.splice(j,1);s.score+=10;sfx(\"coin\");}}for(const h of s.hazards){sprite(\"mushroom_red\",h.x,h.y,40,40);if(s.invulnerable<=0&&touches(s.player.x,s.player.y,20,h.x,h.y,20)){s.lives--;s.invulnerable=1.5;s.player.y-=50;sfx(\"hurt\");}}for(let i=0;i<s.lives;i++){sprite(\"heart\",40+i*30,60,24,24);}text(\"Skor: \"+s.score,20,30,20,\"#ffffff\");if(s.player.y>H){s.lives--;s.player.x=100;s.player.y=50;sfx(\"hurt\");}if(s.lives<=0){finish(false);}",
+    "templateId": "custom"
+  }
+}

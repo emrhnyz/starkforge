@@ -1,0 +1,20 @@
+[
+  {
+    "theme": "night",
+    "difficulty": "normal",
+    "title": "Gece Sürüşü: Mor Hız",
+    "goal": "Trafikteki engellerden kaçınarak en uzun mesafeyi katet. Mor arabanla 4 şerit arasında manevra yap ve diğer araçlara çarpma.",
+    "controls": "Şerit değiştirmek için sol/sağ ok tuşlarını veya ekranın sol/sağ tarafına dokunmayı kullan.",
+    "program": "if(first){s.lane=1;s.speed=300;s.cars=[];s.lastSpawn=0;s.score=0;s.cooldown=0;}const centers=road(4,t*s.speed);const x=centers[s.lane];const y=320;if(i.left&&s.cooldown<=0){s.lane=Math.max(0,s.lane-1);s.cooldown=0.2;}if(i.right&&s.cooldown<=0){s.lane=Math.min(3,s.lane+1);s.cooldown=0.2;}if(i.tap){if(i.x<W/2&&s.cooldown<=0){s.lane=Math.max(0,s.lane-1);s.cooldown=0.2;}else if(s.cooldown<=0){s.lane=Math.min(3,s.lane+1);s.cooldown=0.2;}}s.cooldown-=dt;beam(x-18,y-40,80,200,\"#fff4bb\",.6,0);beam(x+18,y-40,80,200,\"#fff4bb\",.6,0);sprite(\"car_red\",x,y,40,70,0,\"#ad46ff\");if(t-s.lastSpawn>1.5){s.lastSpawn=t;s.cars.push({l:Math.floor(Math.random()*4),y:-100,v:Math.random()*200+s.speed+50,type:\"car_blue\"});}for(let c=s.cars.length-1;c>=0;c--){const car=s.cars[c];car.y+=car.v*dt;const cx=centers[car.l];sprite(car.type,cx,car.y,40,70,180);if(Math.abs(cx-x)<30&&Math.abs(car.y-y)<60){sfx(\"hurt\");burst(x,y,\"#ff0000\",20);finish(false);}if(car.y>H+50){s.cars.splice(c,1);s.score+=10;s.speed+=5;}}text(\"Skor: \"+s.score,10,20,24,\"#ffffff\");",
+    "templateId": "custom"
+  },
+  {
+    "theme": "night",
+    "difficulty": "normal",
+    "title": "Gece Sürüşü: Mor Hız",
+    "goal": "Trafikteki engellerden kaçınarak en uzun mesafeyi katet. 3 canın var, araçlara çarpmamaya çalış.",
+    "controls": "Şerit değiştirmek için sol/sağ ok tuşlarını veya ekranın sol/sağ tarafına dokunmayı kullan.",
+    "program": "if(first){s.lane=1;s.speed=300;s.cars=[];s.lastSpawn=0;s.score=0;s.cooldown=0;s.lives=3;s.invuln=0;}const centers=road(4,t*s.speed);const x=centers[s.lane];const y=320;if(i.left&&s.cooldown<=0){s.lane=Math.max(0,s.lane-1);s.cooldown=0.2;}if(i.right&&s.cooldown<=0){s.lane=Math.min(3,s.lane+1);s.cooldown=0.2;}if(i.tap){if(i.x<W/2&&s.cooldown<=0){s.lane=Math.max(0,s.lane-1);s.cooldown=0.2;}else if(s.cooldown<=0){s.lane=Math.min(3,s.lane+1);s.cooldown=0.2;}}s.cooldown-=dt;s.invuln-=dt;if(s.invuln>0){const blink=(Math.floor(t*10)%2===0);if(blink)sprite(\"car_red\",x,y,40,70,0,\"#ad46ff\");}else{sprite(\"car_red\",x,y,40,70,0,\"#ad46ff\");}beam(x-18,y-40,80,200,\"#fff4bb\",.6,0);beam(x+18,y-40,80,200,\"#fff4bb\",.6,0);if(t-s.lastSpawn>1.5){s.lastSpawn=t;s.cars.push({l:Math.floor(Math.random()*4),y:-100,v:Math.random()*200+s.speed+50,type:\"car_blue\"});}for(let c=s.cars.length-1;c>=0;c--){const car=s.cars[c];car.y+=car.v*dt;const cx=centers[car.l];sprite(car.type,cx,car.y,40,70,180);if(Math.abs(cx-x)<30&&Math.abs(car.y-y)<60){if(s.invuln<=0){s.lives-=1;s.invuln=2.0;sfx(\"hurt\");burst(x,y,\"#ff0000\",20);if(s.lives<=0)finish(false);}}}for(let c=s.cars.length-1;c>=0;c--){if(s.cars[c].y>H+50){s.cars.splice(c,1);s.score+=10;s.speed+=2;}}text(\"Skor: \"+s.score,10,30,24,\"#ffffff\");text(\"Can: \"+s.lives,10,60,24,\"#ff0000\");",
+    "templateId": "custom"
+  }
+]

@@ -1,15 +1,148 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { access } from "node:fs/promises";
+import { access, mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { assets, demo, gameSchema, templates, themes } from "../src/lib/game";
 import { mockGenerate } from "../src/lib/mock-generate";
 import { moderatePrompt } from "../src/lib/moderation";
-import { generateGemini, GeminiError, validProgram } from "../src/lib/gemini";
+import { generateGemini, GeminiError } from "../src/lib/gemini";
+import { validProgram } from "../src/lib/validate-program";
+import { loadProjects, revise, saveProject } from "../src/lib/projects";
 import { createRuntime, GameFault } from "../src/games/custom/runtime";
 import { recolor } from "../src/games/custom/colors";
 import { idleInput } from "../src/games/custom/protocol";
 import { POST } from "../src/app/api/generate/route";
+import { compareRules, restoreRules } from "../src/lib/game-changes";
+import { playtest } from "../src/games/custom/playtest";
+import { fruitRush, jewelMatch, mossJumper, nightDriver, starHunter } from "../src/games/custom/showcase";
+import { addComment, getPublished, listCatalog, publishGame, setLike } from "../src/lib/catalog";
+import nightDrive from "./fixtures/night-drive.json";
+import genreLive from "./fixtures/genre-live.json";
+
+test("catalog publishes immutable snapshots with likes and comments", async (t) => {
+  const dir = await mkdtemp(path.join(tmpdir(), "starkforge-catalog-"));
+  const previous = process.env.STARKFORGE_CATALOG_DIR;
+  process.env.STARKFORGE_CATALOG_DIR = dir;
+  t.after(async () => {
+    if (previous === undefined) delete process.env.STARKFORGE_CATALOG_DIR;
+    else process.env.STARKFORGE_CATALOG_DIR = previous;
+    await rm(dir, { recursive: true, force: true });
+  });
+  const published = await publishGame({ game: demo, creatorName: "Emir" });
+  assert.equal((await listCatalog())[0].title, demo.title);
+  const visitor = "00000000-0000-4000-8000-000000000099";
+  await setLike(published.id, visitor, true);
+  await addComment(published.id, "Ada", "Çok akıcı olmuş");
+  const entry = await getPublished(published.id);
+  assert.equal(entry?.likedBy.length, 1);
+  assert.equal(entry?.comments[0].text, "Çok akıcı olmuş");
+  assert.equal(entry?.contentHash, published.contentHash);
+  assert.equal(entry?.game.title, demo.title);
+});
+
+test("shared helpers and genre samples stay playable under the expanded preflight", async () => {
+  for (const game of [nightDriver, starHunter, mossJumper, jewelMatch, fruitRush, ...Object.values(genreLive)]) {
+    assert.equal(validProgram(game.program), true, game.title);
+    assert.equal(await playtest(game.program), null, game.title);
+  }
+  const stuckTap = await playtest(`if(i.tap){} sprite("star",360,200,40,40);`);
+  assert.equal(stuckTap?.reason, "stuck");
+  assert.equal(stuckTap?.field, "tap");
+
+  // Mentions left/right but never moves anything.
+  assert.equal(
+    (await playtest(`if(i.left||i.right){} sprite("hero_idle",120,300,50,50);`))?.reason,
+    "stuck",
+  );
+});
+
+test("rule comparison ignores comments, strings and ambiguous assignments and restores exact positions", () => {
+  const before = "s.speed+=150; s.score+=7; if(t-s.lastSpawn>1.5 && i.tap) return;";
+  const after = `// s.speed+=5;
+    const note="s.score+=5"; s.speed += 2; s.score+=120; if(t-s.lastSpawn>3 && i.press) return;`;
+  const { rules, controls } = compareRules(before, after);
+  assert.deepEqual(controls, { before: "Dokunma", after: "Boşluk" });
+  assert.deepEqual(rules.map(r => r.previous), [150, 7, 1.5]);
+  assert.equal(restoreRules(after, rules, new Set(rules.map(r => r.key))),
+    after.replace("+= 2", "+= 150").replace("+=120", "+=7").replace(">3", ">1.5"));
+  assert.deepEqual(compareRules("s.speed+=1; s.speed+=5", "s.speed+=2").rules, []);
+  assert.deepEqual(compareRules("s.speed+=1", "s.speed+=2; s.speed+=dt").rules, []);
+});
+
+test("recorded Gemini edit: three lives with the original acceleration, scoring, traffic and steering", async () => {
+  const [original, proposal] = nightDrive.map(game => game.program);
+  const { rules, controls } = compareRules(original, proposal);
+  assert.equal(controls, null);
+  const changed = rules.filter(rule => rule.previous !== undefined);
+  assert.deepEqual(changed.map(r => [r.key, r.previous, r.value]), [["speed+=", 5, 2]]);
+  const corrected = restoreRules(proposal, rules, new Set(["speed+="]));
+  assert.equal(corrected, proposal.replace("s.speed+=2", "s.speed+=5"));
+
+  async function drive(code: string, collisions: boolean) {
+    // Deterministic traffic in the guest VM only. Lane 1 hits the player, lane 3 misses.
+    const game = await createRuntime(`Math.random=()=>${collisions ? 0.35 : 0.85};\n${code}`);
+    const hits: number[] = [];
+    const frames = [];
+    try {
+      for (let n = 0; n < 220; n++) {
+        const input = collisions ? idleInput : { ...idleInput, left: n === 3, tap: n === 15, x: 650 };
+        const { score, items, sounds, won } = game.tick(input, 0.05);
+        if (sounds.includes("hurt")) hits.push(n);
+        // The edited HUD and draw order differ; compare road motion, steering, traffic and lights.
+        frames.push({
+          score,
+          road: items.find(item => item.kind === "road"),
+          cars: items.filter(item => item.kind === "sprite"),
+          lights: items.filter(item => item.kind === "beam"),
+        });
+        if (won !== null) return { frames, hits, won };
+      }
+      return { frames, hits, won: null };
+    } finally {
+      game.dispose();
+    }
+  }
+  const safe = await drive(original, false);
+  assert.ok(safe.frames.at(-1)!.score >= 50);
+  const edited = await drive(corrected, false);
+  assert.equal(edited.frames.length, safe.frames.length);
+  safe.frames.forEach((frame, n) => assert.deepEqual(edited.frames[n], frame, `Frame ${n}`));
+  const single = await drive(original, true);
+  const triple = await drive(corrected, true);
+  assert.equal(single.won, false);
+  assert.equal(single.hits.length, 1);
+  assert.equal(triple.won, false);
+  assert.equal(triple.hits.length, 3);
+  assert.equal(triple.hits[0], single.hits[0]);
+  assert.ok(triple.hits.slice(1).every((n, i) => n - triple.hits[i] >= 40));
+});
+
+test("revisions persist per game and editing after undo branches from the selected revision", () => {
+  const initial = revise(undefined, { game: demo, prompt: "Koşu", source: "Demo" }, "primary");
+  const other = revise(undefined, initial.revisions[0], "primary");
+  assert.notEqual(initial.id, other.id);
+  const edited = revise(initial, { ...initial.revisions[0], prompt: "Hızlandır" }, "fallback");
+  const branch = revise({ ...edited, cursor: 0 }, { ...initial.revisions[0], prompt: "Yavaşlat" }, "fallback");
+  assert.equal(branch.id, initial.id);
+  assert.deepEqual(branch.revisions.map((r) => r.prompt), ["Koşu", "Yavaşlat"]);
+  const data = new Map<string, string>();
+  const storage: Storage = {
+    get length() { return data.size; },
+    key: (n: number) => [...data.keys()][n] ?? null,
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => data.set(key, value),
+    removeItem: (key: string) => data.delete(key),
+    clear: () => data.clear(),
+  };
+  saveProject(storage, branch);
+  data.set("starkforge.project.v1:bad", "{");
+  assert.deepEqual(loadProjects(storage), { projects: [branch], invalid: true });
+  data.set("starkforge.game.v1", JSON.stringify({ ...authored, templateId: "custom" }));
+  assert.equal(loadProjects(storage).projects.length, 2);
+  assert.equal(loadProjects(storage).projects.length, 2);
+  assert.equal(data.has("starkforge.game.v1"), false);
+});
 
 test("Turkish generate and edit retain unspecified fields", () => {
   const game = mockGenerate("Karlı dağlarda kolay bir hafıza oyunu");

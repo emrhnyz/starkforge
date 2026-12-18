@@ -1,6 +1,7 @@
 import variant from "@jitl/quickjs-singlefile-browser-release-sync";
 import { newQuickJSWASMModuleFromVariant } from "quickjs-emscripten-core";
 import { frameSchema, type GameInput, type GameIssue } from "./protocol";
+import { playHelpers } from "./play-helpers";
 
 // This module is loaded only by the dedicated game worker and offline tests.
 // There are no JS bindings from the guest into the host, only JSON in and out.
@@ -67,6 +68,7 @@ function wrap(program: string) {
         sparks.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,life:0.5,color});
       }
     }
+    ${playHelpers}
     function update(i, dt) {
       ${program}
     }

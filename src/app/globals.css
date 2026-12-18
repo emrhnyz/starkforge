@@ -26,7 +26,8 @@ button { cursor: pointer; }
 button:disabled { cursor: default; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .app-header, .brand, nav, nav a, .header-note, .section-title, .toolbar, .tools, .tools button,
-.eyebrow, .game-meta, .game-meta h2, .example, .generate, .feedback, .feedback button, .modes {
+.eyebrow, .game-meta, .game-meta h2, .example, .generate, .feedback, .feedback button, .modes,
+.project-bar a {
   display: flex; align-items: center; gap: 10px;
 }
 .app-header {
@@ -53,28 +54,11 @@ h1 { font-weight: 680; font-size: clamp(25px, 2.6vw, 36px); line-height: 1.15; l
 select.mode-badge { background: #111925; cursor: pointer; padding: 8px 10px; }
 .hint { color: var(--muted); font-size: 13px; line-height: 1.55; margin-top: -6px; overflow-wrap: anywhere; }
 .modes button:disabled { opacity: .55; }
-.empty-stage {
-  background: radial-gradient(ellipse at 50% 38%, #263d6eb3, #0d1227aa 76%), url("/kenney/space-shooter-redux/galaxy.png");
-  min-height: 278px; aspect-ratio: 1.8; border-radius: 14px; padding: 24px;
-  display: flex; align-items: center; justify-content: center; flex-direction: column; text-align: center;
-  border: 1px solid #343d5e;
-}
-.empty-stage h2 { font-size: clamp(21px, 2.3vw, 32px); font-weight: 680; letter-spacing: -.035em; }
-.empty-stage p { max-width: 365px; color: #c1cee4; font-size: 15px; line-height: 1.65; margin-top: 8px; }
-.orbit { display: flex; align-items: center; gap: clamp(18px, 4vw, 60px); margin-bottom: 22px; }
-.orbit img:first-child { transform: translateY(17px); }
-.orbit img:nth-child(2) { transform: rotate(17deg); filter: drop-shadow(0 8px 20px #40acff77); }
-.orbit img:last-child { transform: translateY(-20px); }
-.studio-grid { display: grid; grid-template-columns: clamp(320px, 29vw, 382px) minmax(0, 1fr); gap: 24px; }
+.studio-grid { display: grid; grid-template-columns: clamp(350px, 31vw, 420px) minmax(0, 1fr); gap: 20px; }
 .panel { background: #111621; border: 1px solid var(--line); border-radius: 20px; box-shadow: 0 16px 40px #0002; }
-.composer { padding: 22px; display: flex; flex-direction: column; gap: 9px; min-width: 0; }
 .modes { background: #090d15; padding: 4px; border: 1px solid #242c3b; border-radius: 11px; gap: 4px; }
 .modes button { flex: 1; padding: 8px 12px; font-size: 13px; font-weight: 600; border-radius: 8px; color: var(--muted); white-space: nowrap; }
 .modes button[aria-pressed=true] { background: #253043; color: white; box-shadow: 0 1px 3px #0004; }
-.composer form { margin-top: 13px; display: flex; flex-direction: column; gap: 12px; }
-label { font-size: 16px; font-weight: 600; }
-.input-box { background: #0a0f19; border-radius: 12px; border: 1px solid #31394b; padding: 14px; }
-.input-box:focus-within { border-color: var(--accent); }
 textarea { width: 100%; resize: none; outline: none !important; height: 94px; font-size: 15px; }
 textarea::placeholder { color: #808da5; }
 .counter { text-align: right; font-size: 11px; font-family: var(--font-geist-mono); color: var(--muted); }
@@ -86,7 +70,6 @@ textarea::placeholder { color: #808da5; }
 .feedback button { flex-shrink: 0; gap: 4px; }
 [role=alert] { color: #ffab9d; }
 .eyebrow { font-size: 12px; font-weight: 620; text-transform: uppercase; letter-spacing: .11em; color: #bcc7da; }
-.composer .eyebrow { margin-bottom: 4px; }
 .example { padding: 7px 12px 7px 9px; border-radius: 11px; font-size: 14px; font-weight: 520; border: 1px solid var(--line); background: #171e2b; }
 .example:hover { background: #202b39; border-color: #435069; }
 .example img { background: #223454; padding: 3px; border-radius: 8px; width: 36px; height: 36px; object-fit: contain; }
@@ -114,10 +97,7 @@ body:has(.expanded) { overflow: hidden; }
 @media (max-width: 900px) {
   .workspace { max-width: 720px; }
   .studio-grid { grid-template-columns: minmax(0, 1fr); gap: 16px; }
-  .composer { padding: 16px; }
-  .composer form { margin-top: 4px; }
   textarea { height: 82px; }
-  .empty-stage { aspect-ratio: auto; padding: 20px 12px; }
   .feedback:empty { min-height: 0; }
   .example { padding-block: 4px; }
   .app-header { gap: 24px; }

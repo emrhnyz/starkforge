@@ -14,5 +14,6 @@ export async function GET(_request: Request, context: { params: Promise<{ id: st
     likes: entry.likedBy.length,
     likedBy: entry.likedBy,
     comments: entry.comments,
+    onchain: entry.onchain ?? null,
   });
 }

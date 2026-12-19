@@ -2,6 +2,8 @@ import * as Phaser from "phaser";
 import { createGameSDK } from "@starkforge/game-sdk";
 import { assets, themes, type GameSpec } from "@/lib/game";
 
+export const GAME_OVER_EVENT = "starkforge:game-over";
+
 export abstract class GameScene extends Phaser.Scene {
   protected readonly sdk;
   protected readonly theme;
@@ -47,6 +49,12 @@ export abstract class GameScene extends Phaser.Scene {
       fontFamily: "Arial, sans-serif", fontSize: `${size}px`, fontStyle: "bold",
       color: "#ffffff", backgroundColor: "#101b32e6", padding: { x: 16, y: 9 },
     }).setOrigin(0.5).setDepth(10);
+  }
+
+  /** Ends a round: runs the SDK's onGameOver hooks and tells the host page the final score. */
+  protected gameOver() {
+    (this.sdk as unknown as { __emitGameOver?: () => void }).__emitGameOver?.();
+    this.game.events.emit(GAME_OVER_EVENT, this.sdk.getScore());
   }
 
   protected status(text: string) {

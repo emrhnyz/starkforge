@@ -23,6 +23,9 @@ import {
 import { assets, demo, gameSchema, type GameSpec } from "@/lib/game";
 import { loadProjects, revise, saveProject, type Project, type Revision } from "@/lib/projects";
 import { creatorName, saveCreatorName } from "@/lib/visitor";
+import { publishGameCall, txUrl } from "@/lib/chain/registry";
+import { recordPublication } from "@/lib/chain/client";
+import { useWallet } from "./wallet/WalletProvider";
 import { EditReview } from "./EditReview";
 import { GameFiles } from "./GameFiles";
 import { checkProgram } from "@/games/custom/worker-client";
@@ -109,6 +112,14 @@ function iconFor(game: GameSpec) {
   return assets.hero_jump;
 }
 
+type ChainState = {
+  id: string;
+  contentHash: string;
+  status: "offer" | "pending" | "done" | "failed";
+  txHash?: string;
+  error?: string;
+};
+
 export function CreateStudio({ live }: { live: boolean }) {
   const [prompt, setPrompt] = useState("");
   const [projects, setProjects] = useState<Project[]>([]);
@@ -128,6 +139,8 @@ export function CreateStudio({ live }: { live: boolean }) {
   const pending = Boolean(progress);
   const [error, setError] = useState<{ text: string; retry?: "fallback" | "local" } | null>(null);
   const [publishedUrl, setPublishedUrl] = useState("");
+  const [chain, setChain] = useState<ChainState | null>(null);
+  const wallet = useWallet();
   const preview = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const log = useRef<HTMLDivElement>(null);
@@ -168,6 +181,7 @@ export function CreateStudio({ live }: { live: boolean }) {
       setPrompt("");
       setError(null);
       setPublishedUrl("");
+      setChain(null);
     });
     return () => {
       active = false;
@@ -216,6 +230,7 @@ export function CreateStudio({ live }: { live: boolean }) {
     persist({ ...project, cursor: project.cursor + offset, updated: Date.now() });
     setError(null);
     setPublishedUrl("");
+    setChain(null);
   }
 
   async function publish() {
@@ -237,10 +252,30 @@ export function CreateStudio({ live }: { live: boolean }) {
         return;
       }
       setPublishedUrl(result.url);
+      if (wallet.status === "connected") void registerOnchain(result.id, result.contentHash);
+      else setChain({ id: result.id, contentHash: result.contentHash, status: "offer" });
     } catch {
       setError({ text: "Yayınlanamadı. Bağlantını kontrol et." });
     } finally {
       setProgress("");
+    }
+  }
+
+  /** Publishes the game on the GameRegistry contract, then has the server verify the transaction. */
+  async function registerOnchain(id: string, contentHash: string, sentTx?: string) {
+    let txHash = sentTx;
+    setChain({ id, contentHash, status: "pending", txHash });
+    try {
+      if (!txHash) {
+        if (wallet.status !== "connected" && !(await wallet.connect())) throw new Error("Giriş yapılmadı.");
+        txHash = await wallet.execute([publishGameCall(id, contentHash)]);
+        setChain({ id, contentHash, status: "pending", txHash });
+      }
+      const onchain = await recordPublication(id, txHash);
+      setChain({ id, contentHash, status: "done", txHash: onchain.txHash });
+    } catch (reason) {
+      const text = reason instanceof Error && reason.message ? reason.message : "Starknet kaydı yapılamadı.";
+      setChain({ id, contentHash, status: "failed", txHash, error: text });
     }
   }
 
@@ -567,6 +602,48 @@ export function CreateStudio({ live }: { live: boolean }) {
         <p className="publish-note" role="status">
           Yayınlandı. Taslak üzerindeki sonraki değişiklikler bu yayını değiştirmez.{" "}
           <a href={publishedUrl}>Herkese açık sayfayı aç</a>
+        </p>
+      )}
+      {chain && (
+        <p className="publish-note chain-note" role="status">
+          {chain.status === "offer" && (
+            <>
+              Starknet&apos;e kaydedersen oyunun yaratıcısı olarak sen görünürsün ve skorlar zincire yazılabilir.{" "}
+              <button
+                onPointerEnter={wallet.prepare}
+                onFocus={wallet.prepare}
+                onClick={() => void registerOnchain(chain.id, chain.contentHash)}
+              >
+                Starknet&apos;e kaydet
+              </button>
+            </>
+          )}
+          {chain.status === "pending" && (
+            <>
+              Starknet&apos;e kaydediliyor…{" "}
+              {chain.txHash && (
+                <a href={txUrl(chain.txHash)} target="_blank" rel="noreferrer">
+                  İşlemi gör
+                </a>
+              )}
+            </>
+          )}
+          {chain.status === "done" && chain.txHash && (
+            <>
+              Starknet Sepolia&apos;ya kaydedildi.{" "}
+              <a href={txUrl(chain.txHash)} target="_blank" rel="noreferrer">
+                İşlemi gör
+              </a>
+            </>
+          )}
+          {chain.status === "failed" && (
+            <>
+              {chain.error}{" "}
+              <button onClick={() => void registerOnchain(chain.id, chain.contentHash, chain.txHash)}>
+                Tekrar dene
+              </button>
+            </>
+          )}
         </p>
       )}
       <div className="studio-grid">

@@ -22,6 +22,13 @@ const commentSchema = z.strictObject({
   created: z.number().int().nonnegative(),
 });
 
+const onchainSchema = z.strictObject({
+  creator: z.string().regex(/^0x[0-9a-f]{64}$/),
+  txHash: z.string().regex(/^0x[0-9a-f]{64}$/),
+  blockNumber: z.number().int().nonnegative(),
+  verifiedAt: z.number().int().nonnegative(),
+});
+
 export const publishedSchema = z.strictObject({
   id: z.uuid(),
   created: z.number().int().nonnegative(),
@@ -32,6 +39,8 @@ export const publishedSchema = z.strictObject({
   game: gameSchema,
   likedBy: z.array(z.string().uuid()).max(5000),
   comments: z.array(commentSchema).max(200),
+  /** Set once the GameRegistry publish transaction is verified (see lib/chain/verify.ts). */
+  onchain: onchainSchema.optional(),
 });
 
 export type PublishedGame = z.infer<typeof publishedSchema>;
@@ -171,4 +180,11 @@ export async function addComment(id: string, author: string, text: string) {
   ].slice(-200);
   entry.updated = Date.now();
   return writeGame(entry);
+}
+
+export async function setOnchain(id: string, onchain: z.infer<typeof onchainSchema>) {
+  const entry = await getPublished(id);
+  if (!entry) return null;
+  if (entry.onchain) return entry;
+  return writeGame({ ...entry, onchain });
 }

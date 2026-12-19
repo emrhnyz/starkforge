@@ -128,5 +128,6 @@ export class FlightScene extends GameScene {
     const text = `${this.sdk.getScore()} puan · Tekrar uç`;
     this.prompt.setX(360).setText(text).setVisible(true);
     this.status(text);
+    this.gameOver();
   }
 }

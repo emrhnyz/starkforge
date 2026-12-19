@@ -7,11 +7,12 @@
     "build": "node scripts/run-next.mjs build --webpack",
     "start": "node scripts/run-next.mjs start",
     "lint": "eslint",
-    "test": "tsx --test tests/generate.test.ts",
+    "test": "tsx --test tests/generate.test.ts tests/chain.test.ts tests/wallet.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {
     "@jitl/quickjs-singlefile-browser-release-sync": "^0.32.0",
+    "@privy-io/react-auth": "^3.54.0",
     "acorn": "^8.19.2",
     "acorn-walk": "^8.3.5",
     "diff": "^9.0.0",
@@ -22,6 +23,7 @@
     "quickjs-emscripten-core": "^0.32.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "starknet": "^10.8.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

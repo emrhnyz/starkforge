@@ -2,8 +2,11 @@
 
 import Link from "next/link";
 import { use, useEffect, useState } from "react";
-import { ArrowLeft, Heart, MessageCircle, Send } from "lucide-react";
+import { ArrowLeft, Heart, MessageCircle, Send, Trophy } from "lucide-react";
 import { gameSchema, type GameSpec } from "@/lib/game";
+import { MAX_SCORE, contractUrl, shortAddress, submitScoreCall, txUrl } from "@/lib/chain/registry";
+import type { OnchainInfo } from "@/lib/chain/client";
+import { useWallet } from "./wallet/WalletProvider";
 import { creatorName, saveCreatorName, visitorId } from "@/lib/visitor";
 import { GamePreview } from "./GamePreview";
 
@@ -15,6 +18,7 @@ type Entry = {
   likes: number;
   likedBy: string[];
   comments: Comment[];
+  onchain: OnchainInfo | null;
 };
 
 export function PlayView({ params }: { params: Promise<{ id: string }> }) {
@@ -27,6 +31,9 @@ export function PlayView({ params }: { params: Promise<{ id: string }> }) {
   );
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
+  const [best, setBest] = useState(0);
+  const [scoreTx, setScoreTx] = useState<{ score: number; hash?: string; error?: string } | null>(null);
+  const wallet = useWallet();
 
   useEffect(() => {
     let active = true;
@@ -98,6 +105,18 @@ export function PlayView({ params }: { params: Promise<{ id: string }> }) {
     }
   }
 
+  async function sendScore() {
+    if (!entry?.onchain || !best || scoreTx?.score === best) return;
+    const score = Math.min(best, MAX_SCORE);
+    setScoreTx({ score });
+    try {
+      if (wallet.status !== "connected" && !(await wallet.connect())) throw new Error("Giriş yapılmadı.");
+      setScoreTx({ score, hash: await wallet.execute([submitScoreCall(entry.id, score)]) });
+    } catch {
+      setScoreTx({ score, error: "Skor gönderilemedi. Tekrar dene." });
+    }
+  }
+
   if (error && !entry) {
     return (
       <main className="workspace">
@@ -125,7 +144,7 @@ export function PlayView({ params }: { params: Promise<{ id: string }> }) {
       </div>
       <div className="studio-grid play-grid">
         <div className="preview-wrap">
-          <GamePreview spec={entry.game} />
+          <GamePreview spec={entry.game} onGameOver={(score) => setBest((value) => Math.max(value, score))} />
         </div>
         <section className="panel social" aria-label="Beğeni ve yorumlar">
           <div className="social-actions">
@@ -135,6 +154,38 @@ export function PlayView({ params }: { params: Promise<{ id: string }> }) {
             <span>
               <MessageCircle size={16} /> {entry.comments.length} yorum
             </span>
+          </div>
+          <div className="chain-score" aria-label="Starknet skoru">
+            {entry.onchain ? (
+              <>
+                <p className="chain-note">
+                  Starknet&apos;te kayıtlı · yaratıcı{" "}
+                  <a href={contractUrl(entry.onchain.creator)} target="_blank" rel="noreferrer">
+                    {shortAddress(entry.onchain.creator)}
+                  </a>
+                </p>
+                <button
+                  disabled={!best || scoreTx?.score === best || wallet.status === "connecting"}
+                  onPointerEnter={wallet.prepare}
+                  onFocus={wallet.prepare}
+                  onClick={() => void sendScore()}
+                >
+                  <Trophy size={16} />
+                  {best ? `${Math.min(best, MAX_SCORE)} puanı Starknet'e gönder` : "Önce bir el oyna"}
+                </button>
+                {scoreTx?.hash && (
+                  <p className="chain-note" role="status">
+                    {scoreTx.score} puan gönderildi.{" "}
+                    <a href={txUrl(scoreTx.hash)} target="_blank" rel="noreferrer">
+                      İşlemi gör
+                    </a>
+                  </p>
+                )}
+                {scoreTx?.error && <p role="alert">{scoreTx.error}</p>}
+              </>
+            ) : (
+              <p className="chain-note">Bu oyun Starknet&apos;e kaydedilmemiş; skorlar zincire yazılmaz.</p>
+            )}
           </div>
           {error && <p role="alert">{error}</p>}
           <form className="comment-form" onSubmit={sendComment}>

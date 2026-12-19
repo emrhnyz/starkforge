@@ -1,0 +1,18 @@
+{
+  "network": "starknet-sepolia",
+  "deployedAt": "2026-12-19",
+  "toolchain": { "scarb": "2.22.0", "snforge": "0.65.0" },
+  "deployer": "0x06cce4e17d339dfd56f226bc783f5dc038edfad2c966584dd6c5b5b72ad94691",
+  "GameRegistry": {
+    "classHash": "0x0076911bf17f4ad38754b66faf0870374e7e4cb83126398f9eaac46050456fb6",
+    "address": "0x078cd96bcd4f6ab7060224405c506fed454069811b5eeb92efcb8e14cfab5a9a",
+    "declareTx": "0x07f8a10262aa3f2e4569de13bf47aa445ebf2eb5ff7d676b79b027f6b8a09dd3",
+    "deployTx": "0x06c54481abacf016319c3922b902a3c3bc517083397dcb60acf3a8d99dc91888"
+  },
+  "smokeTest": {
+    "note": "Test data, not a catalog game.",
+    "gameId": "0xe67c4342b9a542b8b5fd44c9a5083515",
+    "publishTx": "0x01fabda8cc9e4edc342abbfd2362bd6ad7ebf99a15498210085c535a0085f125",
+    "scoreTx": "0x076e9e537b9ea45d11d9d1ae2140465b5f78a8e9139d1f917db5586d86a6f087"
+  }
+}

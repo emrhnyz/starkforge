@@ -245,6 +245,7 @@ export class CustomScene extends GameScene {
       this.state = "over";
       this.worker?.stop();
       this.show(`${frame.won ? "Kazandın!" : "Oyun bitti"} · ${frame.score} puan · Tekrar oyna`);
+      this.gameOver();
     }
   }
 }

@@ -104,6 +104,7 @@ export class RunnerScene extends GameScene {
         this.sdk.playSfx("hurt");
         this.hero.setTexture("hero_hit");
         this.showBanner(`${this.sdk.getScore()} puan · Tekrar oyna`);
+        this.gameOver();
         return;
       }
     }

@@ -5,7 +5,9 @@ import { Gamepad2, Maximize, Minimize, RotateCcw, Volume2, VolumeX } from "lucid
 import { difficultyNames, templateNames, templates, type GameSpec } from "@/lib/game";
 import { GameCanvas } from "./GameCanvas";
 
-export function GamePreview({ spec, tools }: { spec: GameSpec; tools?: React.ReactNode }) {
+type Props = { spec: GameSpec; tools?: React.ReactNode; onGameOver?: (score: number) => void };
+
+export function GamePreview({ spec, tools, onGameOver }: Props) {
   const [round, setRound] = useState(0);
   const [muted, setMuted] = useState(true);
   const [expanded, setExpanded] = useState(false);
@@ -32,7 +34,7 @@ export function GamePreview({ spec, tools }: { spec: GameSpec; tools?: React.Rea
           </button>
         </div>
       </div>
-      <GameCanvas key={`${round}:${JSON.stringify(spec)}`} spec={spec} muted={muted} />
+      <GameCanvas key={`${round}:${JSON.stringify(spec)}`} spec={spec} muted={muted} onGameOver={onGameOver} />
       <div className="game-meta">
         <h2><Gamepad2 size={24} /> {spec.title}</h2>
         <span>{templateNames[spec.templateId]} · {difficultyNames[spec.difficulty]}</span>

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Compass, Gamepad2, WandSparkles } from "lucide-react";
+import { WalletButton } from "./wallet/WalletButton";
 
 const links = [
   { href: "/explore", label: "Keşfet", icon: Compass, id: "explore" },
@@ -26,8 +27,9 @@ export function AppHeader({ active }: { active: "create" | "preview" | "explore"
         ))}
       </nav>
       <span className="header-note">
-        Starknet <span>PoC</span>
+        Starknet <span>Sepolia</span>
       </span>
+      <WalletButton />
     </header>
   );
 }

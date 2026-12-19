@@ -85,6 +85,7 @@ export class PuzzleScene extends GameScene {
       this.sdk.setScore(Math.max(10, this.pairs * 100 - (this.moves - this.pairs) * 10));
       const text = `${this.sdk.getScore()} puan · Tekrar oyna`;
       this.status(text);
+      this.gameOver();
       this.label(360, 220, text, 24).setInteractive({ useHandCursor: true })
         .once("pointerdown", () => this.scene.restart());
     }
